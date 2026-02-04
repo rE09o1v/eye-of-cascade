@@ -8,6 +8,20 @@ import { fetchSessionDetail } from "@/lib/client/api";
 import { Panel } from "@/components/ui/Panel";
 import { Drawer } from "@/components/ui/Drawer";
 
+function formatTs(ts: unknown): string {
+  // server returns ISO string; older bugs may return number.
+  if (typeof ts === "number") {
+    const d = new Date(ts);
+    return isNaN(d.getTime()) ? String(ts) : d.toLocaleTimeString("ja-JP", { hour12: false });
+  }
+  if (typeof ts === "string") {
+    const d = new Date(ts);
+    if (!isNaN(d.getTime())) return d.toLocaleTimeString("ja-JP", { hour12: false });
+    return ts;
+  }
+  return "";
+}
+
 export default function SessionDetailPage({ params }: { params: { sessionId: string } }) {
   const { sessionId } = params;
   const [events, setEvents] = useState<TimelineEvent[]>([]);
@@ -96,7 +110,7 @@ export default function SessionDetailPage({ params }: { params: { sessionId: str
                     }}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="text-xs text-zinc-500">{ev.ts}</div>
+                      <div className="text-xs text-zinc-500">{formatTs(ev.ts)}</div>
                       <div className="text-xs font-medium">{ev.agent}</div>
                     </div>
                     <div className="mt-1 flex items-center justify-between">
