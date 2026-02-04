@@ -22,6 +22,23 @@ function formatTs(ts: unknown): string {
   return "";
 }
 
+function badgeClass(type: string): string {
+  const base =
+    "inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-medium";
+
+  switch (type) {
+    case "error":
+      return `${base} border-red-200 bg-red-50 text-red-700 dark:border-red-900/50 dark:bg-red-950 dark:text-red-300`;
+    case "spawn":
+      return `${base} border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900/50 dark:bg-sky-950 dark:text-sky-300`;
+    case "complete":
+      return `${base} border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950 dark:text-emerald-300`;
+    case "chat":
+    default:
+      return `${base} border-zinc-200 bg-zinc-50 text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200`;
+  }
+}
+
 export default function SessionDetailPage({ params }: { params: { sessionId: string } }) {
   const { sessionId } = params;
   const [events, setEvents] = useState<TimelineEvent[]>([]);
@@ -113,10 +130,10 @@ export default function SessionDetailPage({ params }: { params: { sessionId: str
                       <div className="text-xs text-zinc-500">{formatTs(ev.ts)}</div>
                       <div className="text-xs font-medium">{ev.agent}</div>
                     </div>
-                    <div className="mt-1 flex items-center justify-between">
-                      <div className="text-xs text-zinc-500">{ev.type}</div>
+                    <div className="mt-1 flex items-center justify-between gap-2">
+                      <span className={badgeClass(ev.type)}>{ev.type}</span>
                       {ev.type === "error" && ev.errorPreview ? (
-                        <div className="text-xs text-red-600 dark:text-red-400">{ev.errorPreview}</div>
+                        <div className="line-clamp-1 text-right text-xs text-red-600 dark:text-red-400">{ev.errorPreview}</div>
                       ) : null}
                     </div>
                   </button>
