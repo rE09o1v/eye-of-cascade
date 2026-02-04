@@ -21,7 +21,7 @@ type JsonlRow = {
   parentId?: string;
   timestamp?: string;
   type?: string;
-  message?: { role?: string; content?: string; timestamp?: string };
+  message?: { role?: string; content?: unknown; timestamp?: string };
 };
 
 type EocEventPayload = {
@@ -41,10 +41,28 @@ function toIso(ts: string | undefined): ISODateTimeString {
   return (ts ?? new Date().toISOString()) as ISODateTimeString;
 }
 
-function guessAgentFromContent(content: string | undefined): AgentName {
-  // NOTE: heuristic for plain chat messages.
-  if (!content) return "main";
-  const m = content.match(/agent:([a-z0-9-]+)/i);
+function contentToText(content: unknown): string {
+  // OpenClaw transcript stores message.content as an array of content blocks.
+  // Example: [{ type: "text", text: "..." }]
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content
+      .map((c) => {
+        if (typeof c === "string") return c;
+        if (c && typeof c === "object" && "text" in c) {
+          const maybeText = (c as { text?: unknown }).text;
+          if (typeof maybeText === "string") return maybeText;
+        }
+        return "";
+      })
+      .join("");
+  }
+  return "";
+}
+
+function guessAgentFromText(text: string): AgentName {
+  if (!text) return "main";
+  const m = text.match(/agent:([a-z0-9-]+)/i);
   if (m?.[1]) return m[1].toLowerCase() as AgentName;
   return "main";
 }
@@ -111,12 +129,13 @@ export async function loadSessionTimeline(
 
     if (row.type !== "message") continue;
 
-    const content = row.message?.content;
+    const contentRaw = row.message?.content;
+    const text = contentToText(contentRaw);
     const ts = toIso(row.message?.timestamp ?? row.timestamp);
     const eventId = toEventId(row.id ?? `${ts}:${events.length}`);
 
     // Eye of Cascade injected lifecycle events (spawn/complete/error)
-    const eoc = parseEocEvent(content);
+    const eoc = parseEocEvent(text);
     if (eoc) {
       const type = mapEocKindToType(eoc.kind);
       const agent: AgentName = (eoc.agentId?.toLowerCase() as AgentName) ?? "main";
@@ -136,7 +155,7 @@ export async function loadSessionTimeline(
           eventId,
           message: preview ?? "error",
           stack: null,
-          raw: content ?? "",
+          raw: text,
         });
       }
 
@@ -144,9 +163,9 @@ export async function loadSessionTimeline(
     }
 
     // Plain chat messages
-    const agent = guessAgentFromContent(content);
+    const agent = guessAgentFromText(text);
 
-    const preview = errorPreviewFromContent(content);
+    const preview = errorPreviewFromContent(text);
     const isError = preview !== null;
 
     events.push({
@@ -163,7 +182,7 @@ export async function loadSessionTimeline(
         eventId,
         message: preview ?? "error",
         stack: null,
-        raw: content ?? "",
+        raw: text,
       });
     }
   }
