@@ -1,15 +1,23 @@
-import { ok } from "@/lib/server/http";
-import type { CodeChangeSummary, ErrorDetail, TimelineEvent } from "@/lib/domain/types";
+import { fail, ok } from "@/lib/server/http";
+import type { SessionId } from "@/lib/domain/types";
+import { loadSessionTimeline } from "@/lib/server/sessionParse";
 
 type Params = { sessionId: string };
 
-// v1: stub (Pod B will implement loadSession + git latest commit files later)
 export async function GET(_req: Request, ctx: { params: Promise<Params> }) {
-  const { sessionId } = await ctx.params;
+  try {
+    const { sessionId } = await ctx.params;
 
-  const events: TimelineEvent[] = [];
-  const errors: ErrorDetail[] = [];
-  const codeChange: CodeChangeSummary | null = null;
-
-  return ok({ sessionId, events, errors, codeChange });
+    const data = await loadSessionTimeline(sessionId as unknown as SessionId);
+    return ok({ sessionId, ...data });
+  } catch (e) {
+    return fail(
+      {
+        code: "IO_ERROR",
+        message: "Failed to load session",
+        details: String(e),
+      },
+      500
+    );
+  }
 }
