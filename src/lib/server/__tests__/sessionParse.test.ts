@@ -17,8 +17,8 @@ describe("loadSessionTimeline", () => {
 
     const lines = [
       row({ type: "message", id: "m1", message: { role: "user", content: "hello", timestamp: "2026-01-01T00:00:00.000Z" } }),
-      row({ type: "message", id: "m2", message: { role: "assistant", content: "EOC_EVENT {\"kind\":\"subagent_spawn\",\"agentId\":\"qa-engineer\",\"runId\":\"r1\",\"childSessionKey\":\"agent:qa-engineer:subagent:abc\"}", timestamp: "2026-01-01T00:00:01.000Z" } }),
-      row({ type: "message", id: "m3", message: { role: "assistant", content: "EOC_EVENT {\"kind\":\"subagent_error\",\"agentId\":\"qa-engineer\",\"error\":\"boom\"}", timestamp: "2026-01-01T00:00:02.000Z" } }),
+      row({ type: "message", id: "m2", message: { role: "assistant", content: "[EOC]\n\nEOC_EVENT {\"kind\":\"subagent_spawn\",\"agentId\":\"qa-engineer\",\"runId\":\"r1\",\"childSessionKey\":\"agent:qa-engineer:subagent:abc\"}", timestamp: "2026-01-01T00:00:01.000Z" } }),
+      row({ type: "message", id: "m3", message: { role: "assistant", content: "[EOC]\n\nEOC_EVENT {\"kind\":\"subagent_error\",\"agentId\":\"qa-engineer\",\"error\":\"boom\"}", timestamp: "2026-01-01T00:00:02.000Z" } }),
       row({ type: "message", id: "m4", message: { role: "assistant", content: "agent:qa-engineer ok", timestamp: "2026-01-01T00:00:03.000Z" } }),
       row({ type: "message", id: "m5", message: { role: "assistant", content: "ERROR: boom2", timestamp: "2026-01-01T00:00:04.000Z" } }),
       "", // newline

@@ -49,9 +49,14 @@ function guessAgentFromContent(content: string | undefined): AgentName {
 
 function parseEocEvent(content: string | undefined): EocEventPayload | null {
   if (!content) return null;
-  const prefix = "EOC_EVENT ";
-  if (!content.startsWith(prefix)) return null;
-  const raw = content.slice(prefix.length);
+
+  // chat.inject adds a label prefix like: "[EOC]\n\n..."
+  // So we search for the marker anywhere in the message.
+  const marker = "EOC_EVENT ";
+  const idx = content.indexOf(marker);
+  if (idx < 0) return null;
+
+  const raw = content.slice(idx + marker.length).trim();
   try {
     const parsed = JSON.parse(raw) as EocEventPayload;
     if (!parsed || typeof parsed !== "object") return null;
