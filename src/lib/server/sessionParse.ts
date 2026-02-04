@@ -13,6 +13,8 @@ import type {
 } from "@/lib/domain/types";
 
 import { DEFAULT_OPENCLAW_SESSIONS_DIR } from "@/lib/server/sessionLogs";
+import { resolveSessionKeyBySessionId } from "@/lib/server/sessionKeyMap";
+import { loadSubagentRuns, tsToIso } from "@/lib/server/subagentRegistry";
 
 type JsonlRow = {
   id?: string;
@@ -165,6 +167,55 @@ export async function loadSessionTimeline(
       });
     }
   }
+
+  // Add structured spawn/complete/error events from OpenClaw subagent registry (long-term stable).
+  try {
+    const sessionKey = await resolveSessionKeyBySessionId(String(sessionId));
+    if (sessionKey) {
+      const runs = await loadSubagentRuns();
+      for (const r of runs) {
+        if (r.requesterSessionKey !== sessionKey) continue;
+
+        if (typeof r.startedAt === "number") {
+          events.push({
+            eventId: toEventId(`spawn:${r.runId}`),
+            ts: tsToIso(r.startedAt) as ISODateTimeString,
+            agent: (r.childSessionKey.split(":")[1] as AgentName) ?? "main",
+            type: "spawn",
+            errorPreview: null,
+            detailRef: null,
+          });
+        }
+
+        if (typeof r.endedAt === "number") {
+          const isErr = r.outcome?.status === "error";
+          const preview = isErr ? (r.outcome?.error ?? "subagent error") : null;
+          const eventId = toEventId(`end:${r.runId}`);
+          events.push({
+            eventId,
+            ts: tsToIso(r.endedAt) as ISODateTimeString,
+            agent: (r.childSessionKey.split(":")[1] as AgentName) ?? "main",
+            type: isErr ? "error" : "complete",
+            errorPreview: preview,
+            detailRef: isErr ? String(eventId) : null,
+          });
+          if (isErr) {
+            errors.push({
+              eventId,
+              message: preview ?? "error",
+              stack: null,
+              raw: JSON.stringify(r),
+            });
+          }
+        }
+      }
+    }
+  } catch {
+    // ignore registry read failures for v1
+  }
+
+  // Sort by timestamp to merge chat + lifecycle events.
+  events.sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0));
 
   // v1: codeChange is still null; will be implemented with git mapping.
   return { events, errors, codeChange: null };
