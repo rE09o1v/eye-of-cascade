@@ -17,8 +17,10 @@ describe("loadSessionTimeline", () => {
 
     const lines = [
       row({ type: "message", id: "m1", message: { role: "user", content: "hello", timestamp: "2026-01-01T00:00:00.000Z" } }),
-      row({ type: "message", id: "m2", message: { role: "assistant", content: "agent:qa-engineer ok", timestamp: "2026-01-01T00:00:01.000Z" } }),
-      row({ type: "message", id: "m3", message: { role: "assistant", content: "ERROR: boom", timestamp: "2026-01-01T00:00:02.000Z" } }),
+      row({ type: "message", id: "m2", message: { role: "assistant", content: "EOC_EVENT {\"kind\":\"subagent_spawn\",\"agentId\":\"qa-engineer\",\"runId\":\"r1\",\"childSessionKey\":\"agent:qa-engineer:subagent:abc\"}", timestamp: "2026-01-01T00:00:01.000Z" } }),
+      row({ type: "message", id: "m3", message: { role: "assistant", content: "EOC_EVENT {\"kind\":\"subagent_error\",\"agentId\":\"qa-engineer\",\"error\":\"boom\"}", timestamp: "2026-01-01T00:00:02.000Z" } }),
+      row({ type: "message", id: "m4", message: { role: "assistant", content: "agent:qa-engineer ok", timestamp: "2026-01-01T00:00:03.000Z" } }),
+      row({ type: "message", id: "m5", message: { role: "assistant", content: "ERROR: boom2", timestamp: "2026-01-01T00:00:04.000Z" } }),
       "", // newline
     ].join("\n");
 
@@ -26,10 +28,13 @@ describe("loadSessionTimeline", () => {
 
     const out = await loadSessionTimeline(sessionId as unknown as never, dir);
 
-    expect(out.events).toHaveLength(3);
+    expect(out.events).toHaveLength(5);
     expect(out.events[0].type).toBe("chat");
+    expect(out.events[1].type).toBe("spawn");
     expect(out.events[1].agent).toBe("qa-engineer");
     expect(out.events[2].type).toBe("error");
-    expect(out.errors).toHaveLength(1);
+    expect(out.events[3].type).toBe("chat");
+    expect(out.events[4].type).toBe("error");
+    expect(out.errors).toHaveLength(2);
   });
 });

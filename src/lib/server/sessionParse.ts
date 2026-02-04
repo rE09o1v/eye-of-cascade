@@ -22,6 +22,15 @@ type JsonlRow = {
   message?: { role?: string; content?: string; timestamp?: string };
 };
 
+type EocEventPayload = {
+  kind: "subagent_spawn" | "subagent_complete" | "subagent_error";
+  runId?: string;
+  childSessionKey?: string;
+  agentId?: string;
+  label?: string;
+  error?: string;
+};
+
 function toEventId(id: string): EventId {
   return id as unknown as EventId;
 }
@@ -31,21 +40,39 @@ function toIso(ts: string | undefined): ISODateTimeString {
 }
 
 function guessAgentFromContent(content: string | undefined): AgentName {
-  // NOTE: v1 heuristic. We'll improve when OpenClaw emits explicit agent info.
-  // Examples we can see in current chat logs: "agent:interviewer" etc may appear.
+  // NOTE: heuristic for plain chat messages.
   if (!content) return "main";
   const m = content.match(/agent:([a-z0-9-]+)/i);
   if (m?.[1]) return m[1].toLowerCase() as AgentName;
   return "main";
 }
 
-function mapEventType(row: JsonlRow): TimelineEventType | null {
-  if (row.type === "message") {
-    const role = row.message?.role;
-    // Keep everything as chat for now; error detection is separate.
-    if (role) return "chat";
+function parseEocEvent(content: string | undefined): EocEventPayload | null {
+  if (!content) return null;
+  const prefix = "EOC_EVENT ";
+  if (!content.startsWith(prefix)) return null;
+  const raw = content.slice(prefix.length);
+  try {
+    const parsed = JSON.parse(raw) as EocEventPayload;
+    if (!parsed || typeof parsed !== "object") return null;
+    if (parsed.kind !== "subagent_spawn" && parsed.kind !== "subagent_complete" && parsed.kind !== "subagent_error") {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
   }
-  return null;
+}
+
+function mapEocKindToType(kind: EocEventPayload["kind"]): TimelineEventType {
+  switch (kind) {
+    case "subagent_spawn":
+      return "spawn";
+    case "subagent_complete":
+      return "complete";
+    case "subagent_error":
+      return "error";
+  }
 }
 
 function errorPreviewFromContent(content: string | undefined): string | null {
@@ -75,27 +102,54 @@ export async function loadSessionTimeline(
       continue;
     }
 
-    const type = mapEventType(row);
-    if (!type) continue;
+    if (row.type !== "message") continue;
 
     const content = row.message?.content;
     const ts = toIso(row.message?.timestamp ?? row.timestamp);
+    const eventId = toEventId(row.id ?? `${ts}:${events.length}`);
+
+    // Eye of Cascade injected lifecycle events (spawn/complete/error)
+    const eoc = parseEocEvent(content);
+    if (eoc) {
+      const type = mapEocKindToType(eoc.kind);
+      const agent: AgentName = (eoc.agentId?.toLowerCase() as AgentName) ?? "main";
+      const preview = type === "error" ? (eoc.error ?? "subagent error") : null;
+
+      events.push({
+        eventId,
+        ts,
+        agent,
+        type,
+        errorPreview: preview,
+        detailRef: type === "error" ? String(eventId) : null,
+      });
+
+      if (type === "error") {
+        errors.push({
+          eventId,
+          message: preview ?? "error",
+          stack: null,
+          raw: content ?? "",
+        });
+      }
+
+      continue;
+    }
+
+    // Plain chat messages
     const agent = guessAgentFromContent(content);
 
     const preview = errorPreviewFromContent(content);
     const isError = preview !== null;
 
-    const eventId = toEventId(row.id ?? `${ts}:${events.length}`);
-
-    const ev: TimelineEvent = {
+    events.push({
       eventId,
       ts,
       agent,
-      type: isError ? "error" : type,
+      type: isError ? "error" : "chat",
       errorPreview: preview,
       detailRef: isError ? String(eventId) : null,
-    };
-    events.push(ev);
+    });
 
     if (isError) {
       errors.push({
