@@ -15,3 +15,4 @@
 - Error detail: click → detail pane
 - Code edits: 最新コミットの変更ファイル一覧 + 起因エージェント（最後に触った）
 - Data sources: OpenClaw logs + Git
+- Sessions list: 直近100件を表示（"もっと見る"は将来拡張）
