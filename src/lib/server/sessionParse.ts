@@ -113,7 +113,14 @@ export async function loadSessionTimeline(
   sessionsDir: string = DEFAULT_OPENCLAW_SESSIONS_DIR
 ): Promise<{ events: TimelineEvent[]; errors: ErrorDetail[]; codeChange: CodeChangeSummary | null }> {
   const filePath = path.join(sessionsDir, `${String(sessionId)}.jsonl`);
-  const text = await fs.readFile(filePath, "utf-8");
+  
+  let text: string;
+  try {
+    text = await fs.readFile(filePath, "utf-8");
+  } catch (e) {
+    return { events: [], errors: [], codeChange: null };
+  }
+
   const lines = text.split(/\r?\n/).filter(Boolean);
 
   const events: TimelineEvent[] = [];

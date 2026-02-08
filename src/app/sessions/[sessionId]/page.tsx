@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, use } from "react";
 import Link from "next/link";
 
 import type { ErrorDetail, TimelineEvent } from "@/lib/domain/types";
@@ -39,8 +39,8 @@ function badgeClass(type: string): string {
   }
 }
 
-export default function SessionDetailPage({ params }: { params: { sessionId: string } }) {
-  const { sessionId } = params;
+export default function SessionDetailPage({ params: paramsPromise }: { params: Promise<{ sessionId: string }> }) {
+  const { sessionId } = use(paramsPromise);
   const [events, setEvents] = useState<TimelineEvent[]>([]);
   const [errors, setErrors] = useState<ErrorDetail[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +49,8 @@ export default function SessionDetailPage({ params }: { params: { sessionId: str
   const [selectedError, setSelectedError] = useState<ErrorDetail | null>(null);
 
   useEffect(() => {
+    if (!sessionId || sessionId === "undefined") return;
+
     let cancelled = false;
     let timer: number | undefined;
 
@@ -65,7 +67,7 @@ export default function SessionDetailPage({ params }: { params: { sessionId: str
         setError(String(e));
       } finally {
         if (!cancelled) setLoading(false);
-        timer = window.setTimeout(tick, 5000);
+        timer = window.setTimeout(tick, 10000); // 10s poll to be gentle
       }
     }
 
@@ -114,8 +116,10 @@ export default function SessionDetailPage({ params }: { params: { sessionId: str
             <div className="text-xs text-zinc-500">{loading ? "更新中..." : ""}</div>
           </div>
 
-          {events.length === 0 ? (
-            <div className="text-sm text-zinc-500">イベントがまだ無い（v1はstub）</div>
+          {!sessionId || sessionId === "undefined" ? (
+             <div className="text-sm text-zinc-500">sessionIdが無効です</div>
+          ) : events.length === 0 ? (
+            <div className="text-sm text-zinc-500">{loading ? "読み込み中..." : "イベントがまだ無い（v1はstub）"}</div>
           ) : (
             <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
               {events.map((ev) => (
